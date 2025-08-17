@@ -8,7 +8,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:karakter_aynasi_yeni/main.dart';
+// DÜZELTME: Proje adı, mevcut proje adıyla eşleşmesi için güncellendi.
+import 'package:karakter_aynasi_mobil/main.dart';
 
 void main() {
   testWidgets('Counter increments smoke test', (WidgetTester tester) async {

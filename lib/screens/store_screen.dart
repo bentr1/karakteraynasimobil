@@ -4,24 +4,43 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'dart:io';
 import '../services/api_service.dart';
 
-// Google Play Console ve App Store Connect'te tanımladığınız ürün kimlikleri.
-const Set<String> _kProductIds = <String>{'credit_10', 'credit_50', 'credit_100'};
+// DÜZELTME: Ürün kimlikleri, yeni kredi paketlerine göre güncellendi.
+const Set<String> _kProductIds = <String>{'credit_1', 'credit_5', 'credit_10'};
+
+// YENİ EKLENDİ: Her ürün için ikon ve açıklama gibi ek bilgileri tutan bir harita.
+const Map<String, dynamic> _productInfo = {
+  'credit_1': {
+    'icon': Icons.monetization_on_outlined,
+    'description': 'Tek bir karakter analizi hakkı.',
+    'color': Colors.amber,
+  },
+  'credit_5': {
+    'icon': Icons.account_balance_wallet_outlined,
+    'description': 'Beş analiz hakkı ile daha avantajlı.',
+    'color': Colors.green,
+  },
+  'credit_10': {
+    'icon': Icons.card_giftcard_rounded,
+    'description': 'En popüler paket! On analiz hakkı.',
+    'color': Colors.blue,
+  },
+};
+
 
 class StoreScreen extends StatefulWidget {
   const StoreScreen({super.key});
 
   @override
-  _StoreScreenState createState() => _StoreScreenState();
+  State<StoreScreen> createState() => StoreScreenState();
 }
 
-class _StoreScreenState extends State<StoreScreen> {
+class StoreScreenState extends State<StoreScreen> {
   final InAppPurchase _inAppPurchase = InAppPurchase.instance;
   late StreamSubscription<List<PurchaseDetails>> _subscription;
   List<ProductDetails> _products = [];
   bool _isAvailable = false;
   bool _isLoading = true;
-  // YENİ EKLENDİ: Satın alma işlemi sırasında butonları devre dışı bırakmak için.
-  bool _isPurchasing = false; 
+  bool _isPurchasing = false;
   final ApiService _apiService = ApiService();
 
   @override
@@ -34,8 +53,7 @@ class _StoreScreenState extends State<StoreScreen> {
     }, onDone: () {
       _subscription.cancel();
     }, onError: (error) {
-      // Hata durumunu yönet
-      print("Satın alma akışında hata: $error");
+      debugPrint("Satın alma akışında hata: $error");
     });
     initStoreInfo();
   }
@@ -59,7 +77,9 @@ class _StoreScreenState extends State<StoreScreen> {
     if (mounted) {
       setState(() {
         _isAvailable = true;
+        // Ürünleri belirli bir sıraya göre dizelim (1, 5, 10)
         _products = productDetailResponse.productDetails;
+        _products.sort((a, b) => a.id.compareTo(b.id));
         _isLoading = false;
       });
     }
@@ -74,12 +94,10 @@ class _StoreScreenState extends State<StoreScreen> {
   void _listenToPurchaseUpdated(List<PurchaseDetails> purchaseDetailsList) {
     for (final PurchaseDetails purchaseDetails in purchaseDetailsList) {
       if (purchaseDetails.status == PurchaseStatus.pending) {
-        // Satın alma bekleniyor... Kullanıcıya bir yüklenme göstergesi gösterilebilir.
         setState(() {
           _isPurchasing = true;
         });
       } else {
-        // Satın alma işlemi bittiğinde (başarılı veya hatalı), yüklenme durumunu sıfırla.
         setState(() {
           _isPurchasing = false;
         });
@@ -87,8 +105,7 @@ class _StoreScreenState extends State<StoreScreen> {
         if (purchaseDetails.status == PurchaseStatus.error) {
           _handleError(purchaseDetails.error!);
         } else if (purchaseDetails.status == PurchaseStatus.purchased ||
-                   purchaseDetails.status == PurchaseStatus.restored) {
-          // DÜZELTME: Hem yeni satın alımları hem de yarım kalmış/geri yüklenen işlemleri doğrula.
+            purchaseDetails.status == PurchaseStatus.restored) {
           _verifyAndCreditPurchase(purchaseDetails);
         }
         
@@ -100,25 +117,26 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   void _handleError(IAPError error) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Satın alma hatası: ${error.message}')),
-    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Satın alma hatası: ${error.message}')),
+      );
+    }
   }
 
-  // İYİLEŞTİRME: Fonksiyon adı, amacını daha iyi yansıtacak şekilde değiştirildi.
   Future<void> _verifyAndCreditPurchase(PurchaseDetails purchaseDetails) async {
-    // Bu fonksiyon, satın almanın başarılı olduğunu ve sunucuya doğrulatılması gerektiğini belirtir.
     try {
       setState(() {
-        _isPurchasing = true; // Sunucu doğrulaması sırasında da yüklenme göster.
+        _isPurchasing = true;
       });
 
       final String receipt = purchaseDetails.verificationData.serverVerificationData;
       final String platform = Platform.isIOS ? 'apple' : 'google';
 
-      // Sunucuya fişi ve platformu göndererek krediyi eklemesini iste.
       final response = await _apiService.purchaseCredits(
           receipt, platform, purchaseDetails.productID);
+
+      if (!mounted) return;
 
       if (response.containsKey('new_credit_balance')) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -126,8 +144,6 @@ class _StoreScreenState extends State<StoreScreen> {
               content: Text(
                   'Satın alma başarılı! Yeni kredi: ${response['new_credit_balance']}')),
         );
-        // İsteğe bağlı: Kullanıcıyı bir önceki ekrana yönlendir.
-        // Navigator.of(context).pop();
       } else {
         _handleError(IAPError(
             source: purchaseDetails.verificationData.source,
@@ -148,11 +164,64 @@ class _StoreScreenState extends State<StoreScreen> {
     }
   }
 
+  Widget _buildProductCard(ProductDetails productDetails) {
+    final info = _productInfo[productDetails.id] ?? {};
+    final IconData icon = info['icon'] ?? Icons.help_outline;
+    final String description = info['description'] ?? productDetails.description;
+    final Color color = info['color'] ?? Colors.grey;
+
+    return Card(
+      elevation: 4.0,
+      margin: const EdgeInsets.symmetric(vertical: 10.0),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(15.0),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20.0),
+        child: Column(
+          children: [
+            Icon(icon, size: 50, color: color),
+            const SizedBox(height: 15),
+            Text(
+              productDetails.title,
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              description,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: color,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 15),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
+                textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              onPressed: _isPurchasing ? null : () {
+                final PurchaseParam purchaseParam =
+                    PurchaseParam(productDetails: productDetails);
+                _inAppPurchase.buyConsumable(purchaseParam: purchaseParam);
+              },
+              child: Text(productDetails.price),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Kredi Satın Al'),
+        centerTitle: true,
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -160,44 +229,17 @@ class _StoreScreenState extends State<StoreScreen> {
               ? const Center(child: Text('Mağaza şu anda kullanılamıyor.'))
               : _products.isEmpty
                   ? const Center(child: Text('Satın alınacak ürün bulunamadı.'))
-                  : Stack( // YENİ EKLENDİ: Satın alma sırasında ekranı kaplayan bir yüklenme animasyonu için.
+                  : Stack(
                       children: [
-                        ListView.builder(
-                          itemCount: _products.length,
-                          itemBuilder: (context, index) {
-                            final ProductDetails productDetails = _products[index];
-                            return Card(
-                              margin: const EdgeInsets.all(8.0),
-                              child: ListTile(
-                                leading: const Icon(Icons.monetization_on),
-                                title: Text(productDetails.title),
-                                subtitle: Text(productDetails.description),
-                                trailing: TextButton(
-                                  style: TextButton.styleFrom(
-                                    foregroundColor: Colors.white,
-                                    backgroundColor: Colors.green,
-                                    // İYİLEŞTİRME: Satın alma sırasında butonu devre dışı bırak.
-                                    disabledBackgroundColor: Colors.grey,
-                                  ),
-                                  onPressed: _isPurchasing ? null : () {
-                                    final PurchaseParam purchaseParam =
-                                        PurchaseParam(
-                                      productDetails: productDetails,
-                                    );
-                                    _inAppPurchase.buyConsumable(
-                                      purchaseParam: purchaseParam,
-                                    );
-                                  },
-                                  child: Text(productDetails.price),
-                                ),
-                              ),
-                            );
-                          },
+                        SingleChildScrollView(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            children: _products.map((product) => _buildProductCard(product)).toList(),
+                          ),
                         ),
-                        // YENİ EKLENDİ: Satın alma işlemi sırasında ekranın ortasında bir yüklenme animasyonu gösterir.
                         if (_isPurchasing)
                           Container(
-                            color: Colors.black.withOpacity(0.5),
+                            color: Colors.black.withAlpha(128),
                             child: const Center(
                               child: CircularProgressIndicator(),
                             ),

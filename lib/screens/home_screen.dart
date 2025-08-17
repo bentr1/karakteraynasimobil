@@ -1,111 +1,83 @@
 import 'package:flutter/material.dart';
-import '../services/api_service.dart';
-import 'analysis_screen.dart';
-import 'login_screen.dart';
-import 'store_screen.dart';
-import 'result_screen.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:karakter_aynasi_mobil/screens/analysis_screen.dart';
+import 'package:karakter_aynasi_mobil/screens/history_screen.dart';
+import 'package:karakter_aynasi_mobil/screens/login_screen.dart';
+import 'package:karakter_aynasi_mobil/services/api_service.dart';
 
 class HomeScreen extends StatefulWidget {
+  // DÜZELTME: Yapıcı (constructor) modern 'super.key' sözdizimini kullanacak şekilde güncellendi.
   const HomeScreen({super.key});
 
   @override
-  _HomeScreenState createState() => _HomeScreenState();
+  // DÜZELTME: Döndürülen State sınıfı public yapıldı.
+  State<HomeScreen> createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+// DÜZELTME: Sınıf adı public yapıldı (başındaki '_' kaldırıldı).
+class HomeScreenState extends State<HomeScreen> {
+  int _selectedIndex = 0;
   final ApiService _apiService = ApiService();
-  Future<List<dynamic>>? _analysisHistory;
 
-  @override
-  void initState() {
-    super.initState();
-    _loadHistory();
-  }
+  static const List<Widget> _widgetOptions = <Widget>[
+    AnalysisScreen(),
+    HistoryScreen(),
+  ];
 
-  void _loadHistory() {
+  void _onItemTapped(int index) {
     setState(() {
-      _analysisHistory = _apiService.getAnalysisHistory();
+      _selectedIndex = index;
     });
   }
 
   Future<void> _logout() async {
-    await _apiService.logout();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('token');
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (context) => const LoginScreen()),
-      (Route<dynamic> route) => false,
-    );
+    try {
+      await _apiService.logout();
+      
+      // DÜZELTME: Asenkron işlem sonrası BuildContext'in hala geçerli olup olmadığını kontrol et.
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+      );
+    } catch (e) {
+      // DÜZELTME: Asenkron işlem sonrası BuildContext'in hala geçerli olup olmadığını kontrol et.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Çıkış yapılamadı: ${e.toString()}')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Ana Sayfa'),
+        title: const Text('Karakter Aynası'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.store),
-            onPressed: () => Navigator.push(context,
-                MaterialPageRoute(builder: (context) => const StoreScreen())),
-          ),
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: _logout,
+            tooltip: 'Çıkış Yap',
           ),
         ],
       ),
-      body: FutureBuilder<List<dynamic>>(
-        future: _analysisHistory,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          } else if (snapshot.hasError) {
-            return Center(child: Text('Hata: ${snapshot.error}'));
-          } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return const Center(child: Text('Henüz analiz geçmişiniz yok.'));
-          }
-
-          final analyses = snapshot.data!;
-          return ListView.builder(
-            itemCount: analyses.length,
-            itemBuilder: (context, index) {
-              final analysis = analyses[index];
-              return Card(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: ListTile(
-                  leading: const Icon(Icons.analytics_outlined),
-                  title: Text('Analiz #${analysis['id']}'),
-                  subtitle: Text(
-                      'Tarih: ${analysis['created_at'].toString().substring(0, 10)}'),
-                  onTap: () {
-                    // YORUM: Geçmiş analizi ResultScreen'de açmak için veriyi uygun formata getiriyoruz.
-                    final resultData = {'analysis': analysis};
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) =>
-                            ResultScreen(analysisResult: resultData),
-                      ),
-                    );
-                  },
-                ),
-              );
-            },
-          );
-        },
+      body: Center(
+        child: _widgetOptions.elementAt(_selectedIndex),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => const AnalysisScreen()))
-              .then((_) => _loadHistory());
-        },
-        label: const Text('Yeni Analiz'),
-        icon: const Icon(Icons.add),
+      bottomNavigationBar: BottomNavigationBar(
+        items: const <BottomNavigationBarItem>[
+          BottomNavigationBarItem(
+            icon: Icon(Icons.camera_alt),
+            label: 'Analiz Yap',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.history),
+            label: 'Geçmişim',
+          ),
+        ],
+        currentIndex: _selectedIndex,
+        onTap: _onItemTapped,
       ),
     );
   }

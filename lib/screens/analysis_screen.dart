@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../services/api_service.dart';
-import '../services/ad_service.dart';
-import 'result_screen.dart';
+import 'analysis_detail_screen.dart';
 import 'store_screen.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 
@@ -11,176 +11,239 @@ class AnalysisScreen extends StatefulWidget {
   const AnalysisScreen({super.key});
 
   @override
-  _AnalysisScreenState createState() => _AnalysisScreenState();
+  State<AnalysisScreen> createState() => _AnalysisScreenState();
 }
 
 class _AnalysisScreenState extends State<AnalysisScreen> {
+  final ImagePicker _picker = ImagePicker();
   XFile? _photo1;
   XFile? _photo2;
-  // DÜZELTME: 'Imagepicker()' olan yazım hatası 'ImagePicker()' olarak düzeltildi.
-  final ImagePicker _picker = ImagePicker();
   final ApiService _apiService = ApiService();
-  final AdService _adService = AdService();
-  bool _isAnalyzing = false; // Analiz işlemi için yüklenme durumu
-  bool _isScreenLoading = true; // Ekranın ilk yüklenmesi için durum
-  Map<String, dynamic>? _userInfo; // Kullanıcı bilgilerini ve krediyi tutacak
+
+  // Tek bir yükleme durumu değişkeni
+  bool _isLoading = false; 
+  String? _errorMessage;
+  int _userCredits = 0;
+
+  RewardedAd? _rewardedAd;
+  final String _rewardedAdUnitId = Platform.isAndroid
+      ? 'ca-app-pub-3940256099942544/5224354917' // Test ID
+      : 'ca-app-pub-3940256099942544/1712485313'; // Test ID
 
   @override
   void initState() {
     super.initState();
-    _fetchUserData();
+    // Ekran açılırken kullanıcı profilini ve kredi bilgisini çek
+    _fetchUserProfile();
   }
 
-  // Ekran açıldığında kullanıcının kredi bilgisini sunucudan çeker.
-  Future<void> _fetchUserData() async {
-    // İYİLEŞTİRME: Fonksiyonun başında yüklenme durumunu tekrar true yapalım ki
-    // mağazadan dönüldüğünde de doğru çalışsın.
-    if (!_isScreenLoading && mounted) {
-      setState(() {
-        _isScreenLoading = true;
-      });
-    }
+  @override
+  void dispose() {
+    _rewardedAd?.dispose();
+    super.dispose();
+  }
 
+  Future<void> _fetchUserProfile() async {
+    // Kredi bilgisi çekilirken de yükleme ekranı gösterilebilir
+    setState(() => _isLoading = true);
     try {
-      final userInfo = await _apiService.getUserProfile();
+      final profile = await _apiService.getUserProfile();
       if (mounted) {
         setState(() {
-          _userInfo = userInfo;
+          _userCredits = profile['credits'] ?? 0;
+          _errorMessage = null; // Başarılı olunca eski hataları temizle
         });
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Kullanıcı bilgileri alınamadı: ${e.toString()}')),
-        );
-      }
-    } finally {
-      if (mounted) {
         setState(() {
-          _isScreenLoading = false;
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
         });
       }
+    } finally {
+      if(mounted) setState(() => _isLoading = false);
+    }
+  }
+  
+  // Resim kaynağını (Kamera/Galeri) seçmek için diyalog gösterir
+  Future<void> _showImageSourceDialog(int photoNumber) async {
+    final source = await showDialog<ImageSource>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Resim Kaynağını Seçin'),
+        actions: [
+          TextButton.icon(
+            icon: const Icon(Icons.camera_alt),
+            label: const Text('Kamera'),
+            onPressed: () => Navigator.pop(context, ImageSource.camera),
+          ),
+          TextButton.icon(
+            icon: const Icon(Icons.photo_library),
+            label: const Text('Galeri'),
+            onPressed: () => Navigator.pop(context, ImageSource.gallery),
+          ),
+        ],
+      ),
+    );
+
+    if (source != null) {
+      _pickImage(photoNumber, source);
     }
   }
 
+  // Seçilen kaynaktan resim alır
   Future<void> _pickImage(int photoNumber, ImageSource source) async {
-    final pickedFile = await _picker.pickImage(source: source);
-    if (pickedFile != null) {
+    final XFile? image = await _picker.pickImage(source: source);
+    if (image != null) {
       setState(() {
         if (photoNumber == 1) {
-          _photo1 = pickedFile;
+          _photo1 = image;
         } else {
-          _photo2 = pickedFile;
+          _photo2 = image;
         }
       });
     }
   }
 
-  void _showImageSourceActionSheet(BuildContext context, int photoNumber) {
-    showModalBottomSheet(
-      context: context,
-      builder: (BuildContext context) {
-        return SafeArea(
-          child: Wrap(
-            children: <Widget>[
-              ListTile(
-                leading: const Icon(Icons.photo_library),
-                title: const Text('Galeriden Seç'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _pickImage(photoNumber, ImageSource.gallery);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.photo_camera),
-                title: const Text('Kamerayla Çek'),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  _pickImage(photoNumber, ImageSource.camera);
-                },
-              ),
-            ],
-          ),
-        );
-      },
+  // ✅ YENİ ve DÜZELTİLMİŞ MANTIK: Ödüllü reklamı yükler ve gösterir
+  void _loadAndShowRewardedAd() {
+    if (_isLoading) return; // Zaten bir işlem varsa tekrar başlatma
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    RewardedAd.load(
+      adUnitId: _rewardedAdUnitId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (RewardedAd ad) {
+          _rewardedAd = ad;
+          _rewardedAd!.fullScreenContentCallback = FullScreenContentCallback(
+            onAdDismissedFullScreenContent: (ad) => ad.dispose(),
+            onAdFailedToShowFullScreenContent: (ad, error) {
+              ad.dispose();
+              if (mounted) {
+                setState(() {
+                  _errorMessage = 'Reklam gösterilemedi.';
+                  _isLoading = false;
+                });
+              }
+            },
+          );
+          // Reklam yüklendiğinde GÖSTER
+          _rewardedAd!.show(
+            onUserEarnedReward: (ad, reward) {
+              // Kullanıcı ödülü kazandığında BU FONKSİYONU çağır
+              _handleRewardEarned();
+            },
+          );
+        },
+        onAdFailedToLoad: (LoadAdError error) {
+          if (mounted) {
+            setState(() {
+              _isLoading = false;
+              _errorMessage = 'Reklam yüklenemedi. İnternet bağlantınızı kontrol edin.';
+            });
+          }
+        },
+      ),
     );
   }
 
-  Future<void> _analyze() async {
-    if (_photo1 == null || _photo2 == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lütfen 2 fotoğraf seçin.')),
-      );
-      return;
-    }
-
-    setState(() {
-      _isAnalyzing = true;
-    });
-
+  // ✅ YENİ ve DÜZELTİLMİŞ MANTIK: Kullanıcı reklamı izleyip ödülü kazanınca çalışır
+  Future<void> _handleRewardEarned() async {
+    // Bu noktada _isLoading zaten true olmalı.
     try {
-      final result = await _apiService.analyzeImages(_photo1!, _photo2!);
-      // Analiz sonrası kredi bilgisini tekrar güncelleyelim.
-      await _fetchUserData();
-      if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (context) => ResultScreen(analysisResult: result)),
+      // 1. ADIM: Sunucuya kredi ekleme isteği gönder
+      final bool creditAdded = await _apiService.addCreditByAd();
+      
+      if (creditAdded && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+           const SnackBar(content: Text('1 Kredi kazandınız! Analiz başlatılıyor...'), backgroundColor: Colors.green),
         );
-      }
-    } catch (e) {
-      if (e.toString().contains('NO_CREDITS')) {
-        _showNoCreditsDialog();
+        // Profil bilgisini yenileyerek ekranda kredi sayısını güncelle
+        await _fetchUserProfile(); 
+        
+        // 2. ADIM: Kredi başarıyla eklendiyse, analizi başlat
+        await _performAnalysis();
       } else {
-        if(mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Analiz hatası: $e')),
-          );
-        }
+        throw Exception('Kredi eklenemedi. Lütfen tekrar deneyin.');
       }
-    } finally {
-      if (mounted) {
+    } catch(e) {
+      if(mounted) {
         setState(() {
-          _isAnalyzing = false;
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+          _isLoading = false; // Hata durumunda yükleniyor animasyonunu durdur
         });
       }
     }
+    // _performAnalysis kendi içinde _isLoading'i false yapacağı için burada tekrar yapmaya gerek yok.
   }
 
-  void _showNoCreditsDialog() {
+  // ✅ YENİ ve DÜZELTİLMİŞ MANTIK: Analiz işlemini gerçekleştiren ana fonksiyon
+  Future<void> _performAnalysis() async {
+    if (_photo1 == null || _photo2 == null) return;
+    
+    // Yükleme animasyonunu başlat (eğer zaten başlamadıysa)
+    if (!_isLoading) setState(() => _isLoading = true);
+    _errorMessage = null;
+
+    try {
+      final result = await _apiService.analyzeImages(_photo1!, _photo2!);
+      await _fetchUserProfile(); // Analiz sonrası kalan krediyi güncelle
+      if (mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (context) => AnalysisDetailScreen(analysis: result['analysis'])),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _errorMessage = e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  // Analiz seçeneklerini (Kredi Kullan / Reklam İzle) sunan diyalog
+  void _presentAnalysisOptions() {
+    if (_photo1 == null || _photo2 == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lütfen önce iki fotoğraf seçin.')));
+      return;
+    }
+    
     showDialog(
       context: context,
-      builder: (BuildContext context) {
+      builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Krediniz Bitti'),
-          content: const Text(
-              'Analiz yapmak için krediniz bulunmamaktadır. Kredi satın almak veya reklam izleyerek bir analiz hakkı kazanmak ister misiniz?'),
-          actions: <Widget>[
+          title: const Text('Nasıl Analiz Edilsin?'),
+          content: const Text('Lütfen bir analiz yöntemi seçin.'),
+          actions: [
+            if (_userCredits > 0)
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext);
+                  _performAnalysis(); // Doğrudan analiz fonksiyonunu çağır
+                },
+                child: Text('Kredi Kullan ($_userCredits)'),
+              ),
             TextButton(
-              child: const Text('Kredi Satın Al'),
               onPressed: () {
-                Navigator.of(context).pop();
-                Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) => const StoreScreen()));
+                Navigator.pop(dialogContext);
+                _loadAndShowRewardedAd(); // Reklam yükleme ve gösterme işlemini başlat
               },
+              child: const Text('Reklam İzle (1 Kredi Kazan)'),
             ),
             TextButton(
-              child: const Text('Reklam İzle'),
               onPressed: () {
-                Navigator.of(context).pop();
-                _adService.showRewardedAd(onAdFailedToLoad: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content:
-                            Text('Reklam yüklenemedi, lütfen tekrar deneyin.')),
-                  );
-                }, onRewardEarned: () {
-                  _analyzeWithAd();
-                });
+                Navigator.pop(dialogContext);
+                Navigator.push(context, MaterialPageRoute(builder: (context) => const StoreScreen()))
+                  .then((_) => _fetchUserProfile()); // Mağazadan dönünce krediyi güncelle
               },
+              child: const Text('Kredi Yükle'),
             ),
           ],
         );
@@ -188,67 +251,41 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     );
   }
 
-  Future<void> _analyzeWithAd() async {
-    if (_photo1 == null || _photo2 == null) return;
-
-    setState(() {
-      _isAnalyzing = true;
-    });
-
-    try {
-      final result =
-          await _apiService.analyzeImages(_photo1!, _photo2!, useAd: true);
-      // Reklam sonrası kredi bilgisini tekrar güncelleyelim.
-      await _fetchUserData();
-      if (mounted) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (context) => ResultScreen(analysisResult: result)),
-        );
-      }
-    } catch (e) {
-      if(mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Analiz hatası: $e')),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isAnalyzing = false;
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Analiz Yap')),
-      body: _isScreenLoading
-          ? const Center(child: SpinKitCircle(color: Colors.blue, size: 50.0))
-          : _buildMainContent(),
-    );
-  }
-
-  Widget _buildMainContent() {
-    return Center(
-      child: _isAnalyzing
-          ? const SpinKitCircle(color: Colors.blue, size: 50.0)
+      appBar: AppBar(
+        title: const Text('Analiz Yap'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16.0),
+            child: Center(child: Text('Kredi: $_userCredits')),
+          )
+        ],
+      ),
+      body: _isLoading
+          ? Center(child: SpinKitFadingCircle(color: Theme.of(context).primaryColor, size: 50.0))
           : SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildCreditInfoBar(),
-                  const SizedBox(height: 20),
-                  _buildPhotoSelector(1, _photo1),
-                  const SizedBox(height: 20),
-                  _buildPhotoSelector(2, _photo2),
-                  const SizedBox(height: 40),
+                  if (_errorMessage != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 16.0),
+                      child: Text(_errorMessage!, style: const TextStyle(color: Colors.red, fontSize: 16), textAlign: TextAlign.center),
+                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildPhotoPicker(1, _photo1),
+                      _buildPhotoPicker(2, _photo2),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
                   ElevatedButton(
-                    onPressed: _analyze,
+                    onPressed: _presentAnalysisOptions,
+                    style: ElevatedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16)),
                     child: const Text('Analiz Et'),
                   ),
                 ],
@@ -256,62 +293,23 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             ),
     );
   }
-  
-  Widget _buildCreditInfoBar() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.2),
-            spreadRadius: 1,
-            blurRadius: 5,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            'Mevcut Krediniz: ${_userInfo?['credits'] ?? 0}',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const StoreScreen()),
-              ).then((_) => _fetchUserData()); // Mağazadan dönünce krediyi güncelle
-            },
-            child: const Text('Kredi Yükle'),
-          ),
-        ],
-      ),
-    );
-  }
 
-  Widget _buildPhotoSelector(int number, XFile? photo) {
-    return GestureDetector(
-      onTap: () => _showImageSourceActionSheet(context, number),
-      child: Container(
-        height: 200,
-        width: 200,
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey),
-          borderRadius: BorderRadius.circular(12),
+  Widget _buildPhotoPicker(int number, XFile? photo) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: () => _showImageSourceDialog(number),
+        child: Container(
+          height: 200,
+          margin: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.grey.shade300),
+            borderRadius: BorderRadius.circular(12),
+            image: photo != null ? DecorationImage(image: FileImage(File(photo.path)), fit: BoxFit.cover) : null,
+          ),
+          child: photo == null
+              ? Center(child: Text('Fotoğraf $number Seç', style: TextStyle(color: Colors.grey.shade600)))
+              : null,
         ),
-        child: photo == null
-            ? Center(child: Text('Fotoğraf $number Seç'))
-            : ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.file(
-                  File(photo.path),
-                  fit: BoxFit.cover,
-                ),
-              ),
       ),
     );
   }

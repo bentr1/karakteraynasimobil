@@ -1,9 +1,10 @@
-// lib/core/constants/constants.dart
+// Bu dosya, uygulama genelinde kullanılacak sabit değerleri içerir.
 
-class ApiConstants {
-  static const String BASE_URL = 'https://api.nazlihw.com';
+// Dart stil kurallarına göre sabit değişken isimleri 'lowerCamelCase' olmalıdır.
+// Bu yüzden 'BASE_URL' yerine 'baseUrl' kullanıyoruz.
+const String baseUrl = 'https://api.nazlihw.com/api';
 
-  // Uygulama içinde kullanılabilecek diğer sabitler
-  static const String API_REGISTER = '/api/register';
-  static const String API_LOGIN = '/api/login';
-}
+// API endpoint'leri
+const String apiRegister = '/register';
+const String apiLogin = '/login';
+// Diğer sabitleriniz buraya eklenebilir...
