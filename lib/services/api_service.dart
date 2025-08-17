@@ -152,21 +152,23 @@ class ApiService {
     }
   }
 
-  Future<Map<String, dynamic>> analyzeImages(XFile photo1, XFile photo2) async {
+  Future<Map<String, dynamic>> analyzeImages(XFile image1, XFile image2) async {
     await _loadToken();
     if (_token == null) throw Exception('Yetkilendirme hatası. Lütfen tekrar giriş yapın.');
     
     var request = http.MultipartRequest('POST', Uri.parse('$_baseUrl/analyze'));
+    
     request.headers['Authorization'] = 'Bearer $_token';
     request.headers['Accept'] = 'application/json';
 
-    // ✅ DÜZELTME: Sunucunun beklediği anahtar kelimeler ('photo1', 'photo2') kullanıldı.
-    request.files.add(await http.MultipartFile.fromPath('photo1', photo1.path));
-    request.files.add(await http.MultipartFile.fromPath('photo2', photo2.path));
+    // Sunucunun beklediği doğru anahtarlar ('image1', 'image2') kullanılıyor.
+    request.files.add(await http.MultipartFile.fromPath('image1', image1.path));
+    request.files.add(await http.MultipartFile.fromPath('image2', image2.path));
     
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
     final data = jsonDecode(response.body);
+
     if (response.statusCode == 200) {
       return data;
     } else {

@@ -1,18 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:karakter_aynasi_mobil/services/api_service.dart';
 import 'package:karakter_aynasi_mobil/screens/analysis_detail_screen.dart';
-import 'package:intl/intl.dart'; // Tarih formatlama için eklendi
+import 'package:intl/intl.dart';
 
 class HistoryScreen extends StatefulWidget {
-  // DÜZELTME: Yapıcı (constructor) modern 'super.key' sözdizimini kullanacak şekilde güncellendi.
   const HistoryScreen({super.key});
 
   @override
-  // DÜZELTME: Döndürülen State sınıfı public yapıldı.
   State<HistoryScreen> createState() => HistoryScreenState();
 }
 
-// DÜZELTME: Sınıf adı public yapıldı (başındaki '_' kaldırıldı).
 class HistoryScreenState extends State<HistoryScreen> {
   final ApiService _apiService = ApiService();
   late Future<List<dynamic>> _historyFuture;
@@ -29,14 +26,12 @@ class HistoryScreenState extends State<HistoryScreen> {
     });
   }
 
-  // Tarih formatını daha okunabilir hale getiren yardımcı fonksiyon
   String _formatDate(String date) {
     try {
       final dateTime = DateTime.parse(date).toLocal();
-      // Örnek: 15 Ağustos 2025, 22:55
       return DateFormat('d MMMM yyyy, HH:mm', 'tr_TR').format(dateTime);
     } catch (e) {
-      return date; // Formatlama başarısız olursa orijinal tarihi döndür
+      return date;
     }
   }
 
@@ -54,10 +49,8 @@ class HistoryScreenState extends State<HistoryScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // --- ÜST KISIM: Aydınlatma Metni ---
             Card(
               elevation: 2,
-              // DÜZELTME: Eskimiş 'withOpacity' yerine 'withAlpha' kullanıldı.
               color: Theme.of(context).colorScheme.primary.withAlpha(13),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               child: Padding(
@@ -72,9 +65,8 @@ class HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 20), // İki bölüm arasına boşluk
+            const SizedBox(height: 20),
 
-            // --- ALT KISIM: Analiz Listesi ---
             Expanded(
               child: FutureBuilder<List<dynamic>>(
                 future: _historyFuture,
@@ -96,7 +88,6 @@ class HistoryScreenState extends State<HistoryScreen> {
                       ),
                     );
                   } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                    // Liste boşsa gösterilecek mesaj
                     return const Center(
                       child: Text(
                         'Henüz analiz geçmişiniz yok.',
@@ -104,7 +95,6 @@ class HistoryScreenState extends State<HistoryScreen> {
                       ),
                     );
                   } else {
-                    // Liste doluysa gösterilecek ListView
                     final analyses = snapshot.data!;
                     return RefreshIndicator(
                       onRefresh: () async {
@@ -114,17 +104,19 @@ class HistoryScreenState extends State<HistoryScreen> {
                         itemCount: analyses.length,
                         itemBuilder: (context, index) {
                           final analysis = analyses[index];
-                          final frontPhoto = (analysis['photos'] as List)
+                          // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photos' -> 'images' olarak güncellendi.
+                          final frontImage = (analysis['images'] as List)
                               .firstWhere((p) => p['profile_type'] == 'front', orElse: () => null);
 
                           return Card(
                             margin: const EdgeInsets.symmetric(vertical: 6.0),
                             child: ListTile(
                               leading: CircleAvatar(
-                                backgroundImage: frontPhoto != null
-                                    ? NetworkImage(frontPhoto['photo_url'])
+                                // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photo_url' -> 'image_url' olarak güncellendi.
+                                backgroundImage: frontImage != null
+                                    ? NetworkImage(frontImage['image_url'])
                                     : null,
-                                child: frontPhoto == null ? const Icon(Icons.person) : null,
+                                child: frontImage == null ? const Icon(Icons.person) : null,
                               ),
                               title: Text('Analiz #${analysis['id']}'),
                               subtitle: Text(_formatDate(analysis['created_at'])),

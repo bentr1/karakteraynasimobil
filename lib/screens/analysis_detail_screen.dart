@@ -17,13 +17,12 @@ class AnalysisDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Sunucudan gelen 'photos' dizisini al, eğer yoksa boş bir liste kullan.
-    final List<dynamic> photos = analysis['photos'] ?? [];
+    // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photos' -> 'images' olarak güncellendi.
+    final List<dynamic> images = analysis['images'] ?? [];
     final String analysisText = analysis['analysis_text'] ?? 'Analiz metni bulunamadı.';
     
-    // Sunucunun 'front' ve 'side' olarak etiketlediği fotoğrafları bul.
-    final frontPhoto = photos.firstWhere((p) => p['profile_type'] == 'front', orElse: () => null);
-    final sidePhoto = photos.firstWhere((p) => p['profile_type'] == 'side', orElse: () => null);
+    final frontImage = images.firstWhere((p) => p['profile_type'] == 'front', orElse: () => null);
+    final sideImage = images.firstWhere((p) => p['profile_type'] == 'side', orElse: () => null);
 
     return Scaffold(
       appBar: AppBar(
@@ -40,27 +39,27 @@ class AnalysisDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
-            // --- KULLANILAN FOTOĞRAFLAR BÖLÜMÜ ---
             const Text(
               'Kullanılan Fotoğraflar',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            if (frontPhoto == null && sidePhoto == null)
+            if (frontImage == null && sideImage == null)
               const Text('Bu analiz için kaydedilmiş fotoğraf bulunamadı.')
             else
               Row(
                 children: [
-                  if (frontPhoto != null)
-                    _buildPhotoCard(context, frontPhoto['photo_url']),
+                  if (frontImage != null)
+                    // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photo_url' -> 'image_url' olarak güncellendi.
+                    _buildPhotoCard(context, frontImage['image_url']),
                   const SizedBox(width: 16),
-                  if (sidePhoto != null)
-                    _buildPhotoCard(context, sidePhoto['photo_url']),
+                  if (sideImage != null)
+                    // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photo_url' -> 'image_url' olarak güncellendi.
+                    _buildPhotoCard(context, sideImage['image_url']),
                 ],
               ),
             const SizedBox(height: 24),
 
-            // --- YAPAY ZEKA ANALİZ SONUCU BÖLÜMÜ ---
             const Text(
               'Yapay Zeka Analiz Sonucu',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -80,7 +79,6 @@ class AnalysisDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
 
-            // --- SORUMLULUK REDDİ BÖLÜMÜ ---
             Card(
               elevation: 0,
               color: Colors.amber.shade100.withAlpha(128),
@@ -103,7 +101,6 @@ class AnalysisDetailScreen extends StatelessWidget {
     );
   }
 
-  // Fotoğraf göstermek için yardımcı bir widget
   Widget _buildPhotoCard(BuildContext context, String imageUrl) {
     return Expanded(
       child: ClipRRect(

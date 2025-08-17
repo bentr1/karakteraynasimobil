@@ -16,8 +16,8 @@ class AnalysisScreen extends StatefulWidget {
 
 class _AnalysisScreenState extends State<AnalysisScreen> {
   final ImagePicker _picker = ImagePicker();
-  XFile? _photo1;
-  XFile? _photo2;
+  XFile? _image1;
+  XFile? _image2;
   final ApiService _apiService = ApiService();
 
   // Tek bir yükleme durumu değişkeni
@@ -97,9 +97,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     if (image != null) {
       setState(() {
         if (photoNumber == 1) {
-          _photo1 = image;
+          _image1 = image;
         } else {
-          _photo2 = image;
+          _image2 = image;
         }
       });
     }
@@ -184,14 +184,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   // ✅ YENİ ve DÜZELTİLMİŞ MANTIK: Analiz işlemini gerçekleştiren ana fonksiyon
   Future<void> _performAnalysis() async {
-    if (_photo1 == null || _photo2 == null) return;
+    if (_image1 == null || _image2 == null) return;
     
     // Yükleme animasyonunu başlat (eğer zaten başlamadıysa)
     if (!_isLoading) setState(() => _isLoading = true);
     _errorMessage = null;
 
     try {
-      final result = await _apiService.analyzeImages(_photo1!, _photo2!);
+      final result = await _apiService.analyzeImages(_image1!, _image2!);
       await _fetchUserProfile(); // Analiz sonrası kalan krediyi güncelle
       if (mounted) {
         Navigator.push(
@@ -210,7 +210,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
 
   // Analiz seçeneklerini (Kredi Kullan / Reklam İzle) sunan diyalog
   void _presentAnalysisOptions() {
-    if (_photo1 == null || _photo2 == null) {
+    if (_image1 == null || _image2 == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Lütfen önce iki fotoğraf seçin.')));
       return;
     }
@@ -278,8 +278,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildPhotoPicker(1, _photo1),
-                      _buildPhotoPicker(2, _photo2),
+                      _buildPhotoPicker(1, _image1),
+                      _buildPhotoPicker(2, _image2),
                     ],
                   ),
                   const SizedBox(height: 24),
