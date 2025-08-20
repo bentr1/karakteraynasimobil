@@ -5,15 +5,12 @@ import 'package:karakter_aynasi_mobil/screens/login_screen.dart';
 import 'package:karakter_aynasi_mobil/services/api_service.dart';
 
 class HomeScreen extends StatefulWidget {
-  // DÜZELTME: Yapıcı (constructor) modern 'super.key' sözdizimini kullanacak şekilde güncellendi.
   const HomeScreen({super.key});
 
   @override
-  // DÜZELTME: Döndürülen State sınıfı public yapıldı.
   State<HomeScreen> createState() => HomeScreenState();
 }
 
-// DÜZELTME: Sınıf adı public yapıldı (başındaki '_' kaldırıldı).
 class HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
   final ApiService _apiService = ApiService();
@@ -32,16 +29,12 @@ class HomeScreenState extends State<HomeScreen> {
   Future<void> _logout() async {
     try {
       await _apiService.logout();
-      
-      // DÜZELTME: Asenkron işlem sonrası BuildContext'in hala geçerli olup olmadığını kontrol et.
       if (!mounted) return;
-
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
     } catch (e) {
-      // DÜZELTME: Asenkron işlem sonrası BuildContext'in hala geçerli olup olmadığını kontrol et.
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Çıkış yapılamadı: ${e.toString()}')),
@@ -62,8 +55,9 @@ class HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: Center(
-        child: _widgetOptions.elementAt(_selectedIndex),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: _widgetOptions,
       ),
       bottomNavigationBar: BottomNavigationBar(
         items: const <BottomNavigationBarItem>[

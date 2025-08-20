@@ -45,6 +45,18 @@ android {
         jvmTarget = "11"
     }
 
+    // ✅ EKLENDİ: Shader compilation için gerekli ayarlar
+    buildFeatures {
+        buildConfig = true
+    }
+
+    // ✅ EKLENDİ: Shader compilation için gerekli ayarlar
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     signingConfigs {
         create("release") {
             keyAlias = keyProperties["keyAlias"] as String?
@@ -56,15 +68,28 @@ android {
 
     defaultConfig {
         applicationId = "com.seninadin.karakteraynasi" // Kendi paket adınla değiştir
-        minSdk = (flutterMinSdkVersion ?: "23").toInt()
+        minSdk = (flutterMinSdkVersion ?: "24").toInt() // ✅ GÜNCELLENDİ: 24 olarak değiştirildi
         targetSdk = 34 // targetSdk'yı şimdilik 34'te bırakabiliriz, bu bir sorun teşkil etmez.
         versionCode = (flutterVersionCode ?: "1").toInt()
         versionName = flutterVersionName ?: "1.0"
+        
+        // ✅ EKLENDİ: Shader compilation için gerekli ayarlar
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        }
     }
 
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            // ✅ EKLENDİ: Shader compilation için gerekli ayarlar
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }
+        debug {
+            // ✅ EKLENDİ: Debug için shader compilation ayarları
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }

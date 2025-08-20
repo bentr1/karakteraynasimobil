@@ -5,16 +5,24 @@ import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController(text: "test5@test.com"); // Test için
-  final _passwordController = TextEditingController(text: "123456"); // Test için
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
   final ApiService _apiService = ApiService();
   bool _isLoading = false;
   String? _errorMessage;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
 
   Future<void> _login() async {
     FocusScope.of(context).unfocus();
@@ -24,6 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
+      // DÜZELTME: API çağrısı doğru parametrelerle yapılıyor.
       await _apiService.login(_emailController.text, _passwordController.text);
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
@@ -36,7 +45,7 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       }
     } finally {
-      if(mounted) {
+      if (mounted) {
         setState(() => _isLoading = false);
       }
     }
@@ -69,13 +78,17 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 TextField(
                     controller: _emailController,
-                    decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.email_outlined)),
+                    decoration: const InputDecoration(
+                        labelText: 'E-posta',
+                        prefixIcon: Icon(Icons.email_outlined)),
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email]),
                 const SizedBox(height: 20),
                 TextField(
                     controller: _passwordController,
-                    decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline)),
+                    decoration: const InputDecoration(
+                        labelText: 'Şifre',
+                        prefixIcon: Icon(Icons.lock_outline)),
                     obscureText: true,
                     autofillHints: const [AutofillHints.password]),
                 const SizedBox(height: 40),

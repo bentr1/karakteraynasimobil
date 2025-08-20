@@ -3,7 +3,6 @@ import 'package:intl/intl.dart';
 
 class AnalysisDetailScreen extends StatelessWidget {
   final Map<String, dynamic> analysis;
-
   const AnalysisDetailScreen({super.key, required this.analysis});
 
   String _formatDate(String date) {
@@ -15,14 +14,33 @@ class AnalysisDetailScreen extends StatelessWidget {
     }
   }
 
+  Map<String, dynamic>? _findImageByType(
+    List<Map<String, dynamic>> images,
+    String profileType,
+  ) {
+    for (final image in images) {
+      if (image['profile_type'] == profileType) {
+        return image;
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
-    // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photos' -> 'images' olarak güncellendi.
-    final List<dynamic> images = analysis['images'] ?? [];
-    final String analysisText = analysis['analysis_text'] ?? 'Analiz metni bulunamadı.';
-    
-    final frontImage = images.firstWhere((p) => p['profile_type'] == 'front', orElse: () => null);
-    final sideImage = images.firstWhere((p) => p['profile_type'] == 'side', orElse: () => null);
+    final List<Map<String, dynamic>> images =
+        (analysis['images'] as List?)?.whereType<Map<String, dynamic>>().toList() ??
+            <Map<String, dynamic>>[];
+    final String analysisText =
+        analysis['analysis_text'] ?? 'Analiz metni bulunamadı.';
+
+    final Map<String, dynamic>? frontImage =
+        _findImageByType(images, 'front');
+    final Map<String, dynamic>? sideImage =
+        _findImageByType(images, 'side');
+
+    final String? frontUrl = frontImage != null ? frontImage['image_url'] : null;
+    final String? sideUrl = sideImage != null ? sideImage['image_url'] : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -35,10 +53,12 @@ class AnalysisDetailScreen extends StatelessWidget {
           children: [
             Text(
               'Analiz Tarihi: ${_formatDate(analysis['created_at'])}',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.grey[700]),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: Colors.grey[700]),
             ),
             const SizedBox(height: 24),
-
             const Text(
               'Kullanılan Fotoğraflar',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -49,17 +69,15 @@ class AnalysisDetailScreen extends StatelessWidget {
             else
               Row(
                 children: [
-                  if (frontImage != null)
-                    // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photo_url' -> 'image_url' olarak güncellendi.
-                    _buildPhotoCard(context, frontImage['image_url']),
-                  const SizedBox(width: 16),
-                  if (sideImage != null)
-                    // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photo_url' -> 'image_url' olarak güncellendi.
-                    _buildPhotoCard(context, sideImage['image_url']),
+                  if (frontUrl != null)
+                    Expanded(child: _buildPhotoCard(context, frontUrl)),
+                  if (frontUrl != null && sideUrl != null)
+                    const SizedBox(width: 16),
+                  if (sideUrl != null)
+                    Expanded(child: _buildPhotoCard(context, sideUrl)),
                 ],
               ),
             const SizedBox(height: 24),
-
             const Text(
               'Yapay Zeka Analiz Sonucu',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -78,14 +96,12 @@ class AnalysisDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-
             Card(
               elevation: 0,
               color: Colors.amber.shade100.withAlpha(128),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: Colors.amber.shade200)
-              ),
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: Colors.amber.shade200)),
               child: const Padding(
                 padding: EdgeInsets.all(16.0),
                 child: Text(
@@ -102,26 +118,24 @@ class AnalysisDetailScreen extends StatelessWidget {
   }
 
   Widget _buildPhotoCard(BuildContext context, String imageUrl) {
-    return Expanded(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.network(
-          imageUrl,
-          fit: BoxFit.cover,
-          height: 180,
-          loadingBuilder: (context, child, loadingProgress) {
-            if (loadingProgress == null) return child;
-            return Container(
-              height: 180,
-              color: Colors.grey[200],
-              child: const Center(child: CircularProgressIndicator()),
-            );
-          },
-          errorBuilder: (context, error, stackTrace) => Container(
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        height: 180,
+        loadingBuilder: (context, child, loadingProgress) {
+          if (loadingProgress == null) return child;
+          return Container(
             height: 180,
             color: Colors.grey[200],
-            child: const Icon(Icons.error, color: Colors.red),
-          ),
+            child: const Center(child: CircularProgressIndicator()),
+          );
+        },
+        errorBuilder: (context, error, stackTrace) => Container(
+          height: 180,
+          color: Colors.grey[200],
+          child: const Icon(Icons.error, color: Colors.red),
         ),
       ),
     );

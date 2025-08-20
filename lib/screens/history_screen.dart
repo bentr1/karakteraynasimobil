@@ -20,10 +20,15 @@ class HistoryScreenState extends State<HistoryScreen> {
     _loadHistory();
   }
 
-  void _loadHistory() {
-    setState(() {
-      _historyFuture = _apiService.getAnalysisHistory();
-    });
+  Future<void> _loadHistory() async {
+    final future = _apiService.getAnalysisHistory();
+    if (mounted) {
+      setState(() {
+        _historyFuture = future;
+      });
+    }
+    // RefreshIndicator'ın doğru çalışması için Future'ı bekle
+    await future; 
   }
 
   String _formatDate(String date) {
@@ -35,110 +40,89 @@ class HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
+  // DÜZELTME: 'firstWhere' hatasını çözmek için
+  // null-güvenliğine sahip bir yardımcı fonksiyon eklendi.
+  Map<String, dynamic>? _findImageByType(
+    List<dynamic> images,
+    String profileType,
+  ) {
+    for (final image in images) {
+      if (image is Map<String, dynamic> && image['profile_type'] == profileType) {
+        return image;
+      }
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Analiz Geçmişi'),
-        centerTitle: true,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Card(
-              elevation: 2,
-              color: Theme.of(context).colorScheme.primary.withAlpha(13),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Text(
-                  'Bu analizler, L.A. Vaught\'un fizyonomi teorilerine dayanmakta olup eğlence amaçlıdır. Sonuçlar bilimsel kesinlik taşımaz ve kişisel gelişim için bir rehber olarak değerlendirilmelidir.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Theme.of(context).textTheme.bodySmall?.color,
-                  ),
+      body: RefreshIndicator(
+        onRefresh: _loadHistory,
+        child: FutureBuilder<List<dynamic>>(
+          future: _historyFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            } else if (snapshot.hasError) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text('Geçmiş yüklenemedi: ${snapshot.error}'),
+                    const SizedBox(height: 10),
+                    ElevatedButton(
+                      onPressed: () => _loadHistory(),
+                      child: const Text('Tekrar Dene'),
+                    )
+                  ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 20),
+              );
+            } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+              return const Center(
+                child: Text(
+                  'Henüz analiz geçmişiniz yok.',
+                  style: TextStyle(fontSize: 16, color: Colors.grey),
+                ),
+              );
+            } else {
+              final analyses = snapshot.data!;
+              return ListView.builder(
+                padding: const EdgeInsets.all(8.0),
+                itemCount: analyses.length,
+                itemBuilder: (context, index) {
+                  final analysis = analyses[index];
+                  final List<dynamic> images = analysis['images'] ?? [];
+                  
+                  final Map<String, dynamic>? frontImage = _findImageByType(images, 'front');
+                  final String? imageUrl = frontImage != null ? frontImage['image_url'] : null;
 
-            Expanded(
-              child: FutureBuilder<List<dynamic>>(
-                future: _historyFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  } else if (snapshot.hasError) {
-                    return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text('Geçmiş yüklenemedi.'),
-                          const SizedBox(height: 10),
-                          ElevatedButton(
-                            onPressed: _loadHistory,
-                            child: const Text('Tekrar Dene'),
-                          )
-                        ],
+                  return Card(
+                    margin: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 8.0),
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundImage: imageUrl != null
+                            ? NetworkImage(imageUrl)
+                            : null,
+                        child: imageUrl == null ? const Icon(Icons.person) : null,
                       ),
-                    );
-                  } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                    return const Center(
-                      child: Text(
-                        'Henüz analiz geçmişiniz yok.',
-                        style: TextStyle(fontSize: 16, color: Colors.grey),
-                      ),
-                    );
-                  } else {
-                    final analyses = snapshot.data!;
-                    return RefreshIndicator(
-                      onRefresh: () async {
-                        _loadHistory();
+                      title: Text('Analiz #${analysis['id']}'),
+                      subtitle: Text(_formatDate(analysis['created_at'])),
+                      trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => AnalysisDetailScreen(analysis: analysis),
+                          ),
+                        );
                       },
-                      child: ListView.builder(
-                        itemCount: analyses.length,
-                        itemBuilder: (context, index) {
-                          final analysis = analyses[index];
-                          // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photos' -> 'images' olarak güncellendi.
-                          final frontImage = (analysis['images'] as List)
-                              .firstWhere((p) => p['profile_type'] == 'front', orElse: () => null);
-
-                          return Card(
-                            margin: const EdgeInsets.symmetric(vertical: 6.0),
-                            child: ListTile(
-                              leading: CircleAvatar(
-                                // DEĞİŞİKLİK: Sunucudan gelen anahtar 'photo_url' -> 'image_url' olarak güncellendi.
-                                backgroundImage: frontImage != null
-                                    ? NetworkImage(frontImage['image_url'])
-                                    : null,
-                                child: frontImage == null ? const Icon(Icons.person) : null,
-                              ),
-                              title: Text('Analiz #${analysis['id']}'),
-                              subtitle: Text(_formatDate(analysis['created_at'])),
-                              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
-                              onTap: () {
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => AnalysisDetailScreen(analysis: analysis),
-                                  ),
-                                );
-                              },
-                            ),
-                          );
-                        },
-                      ),
-                    );
-                  }
+                    ),
+                  );
                 },
-              ),
-            ),
-          ],
+              );
+            }
+          },
         ),
       ),
     );

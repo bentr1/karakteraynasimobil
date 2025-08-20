@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import 'home_screen.dart';
 
-
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -15,6 +14,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
+  final _passwordConfirmationController = TextEditingController();
+
   final ApiService _apiService = ApiService();
   bool _isLoading = false;
   String? _errorMessage;
@@ -24,6 +25,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
+    _passwordConfirmationController.dispose();
     super.dispose();
   }
 
@@ -39,7 +41,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           username: _usernameController.text,
           email: _emailController.text,
           password: _passwordController.text,
-          passwordConfirmation: _passwordController.text, // Assuming confirmation is same
+          passwordConfirmation: _passwordConfirmationController.text,
         );
 
         if (mounted) {
@@ -50,9 +52,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
           );
         }
       } catch (e) {
-        setState(() {
-          _errorMessage = e.toString().replaceFirst('Exception: ', '');
-        });
+        if (mounted) {
+          setState(() {
+            _errorMessage = e.toString().replaceFirst('Exception: ', '');
+          });
+        }
       } finally {
         if (mounted) {
           setState(() {
@@ -63,6 +67,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  // DÜZELTME: Eksik olan build metodu eklendi.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -76,7 +81,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                   if (_errorMessage != null)
+                  if (_errorMessage != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 16.0),
                       child: Text(
@@ -87,22 +92,48 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                   TextFormField(
                     controller: _usernameController,
-                    decoration: const InputDecoration(labelText: 'Kullanıcı Adı', prefixIcon: Icon(Icons.person_outline)),
-                    validator: (value) => value == null || value.isEmpty ? 'Kullanıcı adı gerekli.' : null,
+                    decoration: const InputDecoration(
+                        labelText: 'Kullanıcı Adı',
+                        prefixIcon: Icon(Icons.person_outline)),
+                    validator: (value) =>
+                        value == null || value.isEmpty ? 'Kullanıcı adı gerekli.' : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _emailController,
-                    decoration: const InputDecoration(labelText: 'E-posta', prefixIcon: Icon(Icons.email_outlined)),
+                    decoration: const InputDecoration(
+                        labelText: 'E-posta',
+                        prefixIcon: Icon(Icons.email_outlined)),
                     keyboardType: TextInputType.emailAddress,
-                    validator: (value) => value == null || !value.contains('@') ? 'Geçerli bir e-posta girin.' : null,
+                    validator: (value) =>
+                        value == null || !value.contains('@') ? 'Geçerli bir e-posta girin.' : null,
                   ),
                   const SizedBox(height: 16),
                   TextFormField(
                     controller: _passwordController,
-                    decoration: const InputDecoration(labelText: 'Şifre', prefixIcon: Icon(Icons.lock_outline)),
+                    decoration: const InputDecoration(
+                        labelText: 'Şifre',
+                        prefixIcon: Icon(Icons.lock_outline)),
                     obscureText: true,
-                    validator: (value) => value == null || value.length < 6 ? 'Şifre en az 6 karakter olmalıdır.' : null,
+                    validator: (value) =>
+                        value == null || value.length < 6 ? 'Şifre en az 6 karakter olmalıdır.' : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _passwordConfirmationController,
+                    decoration: const InputDecoration(
+                        labelText: 'Şifre Tekrar',
+                        prefixIcon: Icon(Icons.lock_outline)),
+                    obscureText: true,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Lütfen şifrenizi tekrar girin.';
+                      }
+                      if (value != _passwordController.text) {
+                        return 'Şifreler eşleşmiyor.';
+                      }
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 40),
                   _isLoading

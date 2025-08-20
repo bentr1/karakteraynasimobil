@@ -1,10 +1,11 @@
-// Bu dosya, uygulama genelinde kullanılacak sabit değerleri içerir.
+import 'dart:io' show Platform;
 
-// Dart stil kurallarına göre sabit değişken isimleri 'lowerCamelCase' olmalıdır.
-// Bu yüzden 'BASE_URL' yerine 'baseUrl' kullanıyoruz.
 const String baseUrl = 'https://api.nazlihw.com/api';
 
-// API endpoint'leri
-const String apiRegister = '/register';
-const String apiLogin = '/login';
-// Diğer sabitleriniz buraya eklenebilir...
+final String rewardedAdUnitIdAndroid = Platform.isAndroid
+    ? 'ca-app-pub-3940256099942544/5224354917' // Test ID
+    : 'ca-app-pub-3940256099942544/1712485313'; // Test ID
+
+final String rewardedAdUnitIdIOS = Platform.isIOS
+    ? 'ca-app-pub-3940256099942544/1712485313' // Test ID
+    : 'ca-app-pub-3940256099942544/5224354917'; // Test ID
